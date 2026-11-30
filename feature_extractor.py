@@ -39,6 +39,13 @@ def _normalise_url(value: str) -> str:
         raise ScanError("Only valid HTTP or HTTPS website URLs are supported.")
     if parsed.username or parsed.password:
         raise ScanError("URLs containing embedded usernames or passwords are not accepted.")
+    try:
+        _ = parsed.port  # Forces urllib to validate malformed/out-of-range ports.
+    except ValueError:
+        raise ScanError("The URL contains an invalid port number.")
+    host = parsed.hostname.rstrip(".")
+    if not host or any(ch.isspace() for ch in host):
+        raise ScanError("The URL contains an invalid hostname.")
     return value
 
 def _validate_public_host(host: str) -> None:
@@ -65,6 +72,8 @@ def _fetch_page(start_url: str):
     response = None
     for _ in range(MAX_REDIRECTS + 1):
         parsed = urlparse(current)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ScanError("The destination or redirect is not a valid HTTP(S) URL.")
         _validate_public_host(parsed.hostname)
         try:
             response = session.get(
@@ -79,8 +88,15 @@ def _fetch_page(start_url: str):
             if not location or redirects >= MAX_REDIRECTS:
                 raise ScanError("The website exceeded the permitted redirect limit.")
             current = urljoin(current, location)
-            if urlparse(current).scheme not in ("http", "https"):
+            redirected = urlparse(current)
+            if redirected.scheme not in ("http", "https") or not redirected.hostname:
                 raise ScanError("The website attempted an unsupported redirect.")
+            if redirected.username or redirected.password:
+                raise ScanError("The website redirected to a URL containing embedded credentials.")
+            try:
+                _ = redirected.port
+            except ValueError:
+                raise ScanError("The website redirected to a URL with an invalid port.")
             redirects += 1
             continue
         content_type = response.headers.get("Content-Type", "").lower()
@@ -136,7 +152,11 @@ def extract_features(raw_url: str) -> tuple[dict, dict]:
     double_slash = -1 if slash_pos >= 0 else 1
     prefix_suffix = -1 if "-" in host_no_www else 1
     https_token = -1 if "https" in host_no_www else 1
-    standard_port = 1 if (parsed.port is None or (parsed.scheme == "https" and parsed.port == 443) or (parsed.scheme == "http" and parsed.port == 80)) else -1
+    try:
+        parsed_port = parsed.port
+    except ValueError:
+        raise ScanError("The URL contains an invalid port number.")
+    standard_port = 1 if (parsed_port is None or (parsed.scheme == "https" and parsed_port == 443) or (parsed.scheme == "http" and parsed_port == 80)) else -1
 
     final_url, body, redirects, http_status = _fetch_page(submitted)
     final_parsed = urlparse(final_url)

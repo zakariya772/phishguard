@@ -1,12 +1,12 @@
-# Deploying the URL scanner update
+# Deployment checklist
 
-1. Back up the current GitHub repository or create a branch named `url-scanner-upgrade`.
-2. Replace `app.py` with the new `app.py` in this folder.
-3. Add `feature_extractor.py` and `train_url_models.py`.
-4. Replace `requirements.txt` and `README.md`.
-5. Add `models/url_decision_tree.joblib`, `models/url_random_forest.joblib`, `models/url_scanner_metadata.json`, and `reports/url_scanner_evaluation.json`.
-6. Keep the original 30-feature models and original evaluation report; do not overwrite them.
-7. Commit and push. Streamlit Community Cloud should reinstall the added dependencies and restart the app. If it does not, use the app's Manage app / Reboot control.
-8. Test with known benign and known phishing URLs in a controlled environment. Do not use credentials or interact with scanned sites.
+- [ ] Back up repository / create `phishguard-ui-upgrade` branch.
+- [ ] Replace `app.py`, `feature_extractor.py`, `test_feature_extractor.py`.
+- [ ] Keep `train_url_models.py` and `requirements.txt` consistent.
+- [ ] Add `models/url_decision_tree.joblib`, `models/url_random_forest.joblib`, `models/url_scanner_metadata.json`.
+- [ ] Keep original 30-feature models and reports unchanged.
+- [ ] Run unit tests and local Streamlit smoke test.
+- [ ] Commit and push; reboot Streamlit Community Cloud if needed.
+- [ ] Test only known benign/test URLs in a controlled environment; do not enter credentials or interact with scanned sites.
 
-The local checks completed for this package: Python compilation, 5 URL validation/SSRF guard unit tests, and model-load/prediction smoke tests. A live external HTTP fetch test was not run in this environment because outbound network access is unavailable here.
+The uploaded source files did not include the model binaries or ARFF dataset. These must be added from the original project before deployment.

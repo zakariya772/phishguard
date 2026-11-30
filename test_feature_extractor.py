@@ -10,6 +10,9 @@ class FeatureExtractorSafetyTests(unittest.TestCase):
     def test_rejects_embedded_credentials(self):
         with self.assertRaises(ScanError):
             _normalise_url('https://user:pass@example.com')
+    def test_rejects_invalid_port(self):
+        with self.assertRaises(ScanError):
+            _normalise_url('https://example.com:99999')
     def test_rejects_loopback(self):
         with self.assertRaises(ScanError):
             _validate_public_host('127.0.0.1')

@@ -1,46 +1,56 @@
-# PhishGuard — URL inspection + machine-learning prototype
+# PhishGuard — Enhanced URL Scanner
 
-PhishGuard accepts a public HTTP(S) URL, performs a bounded HTML fetch, extracts 22 indicators that can be approximated from the URL and retrieved page, and classifies the resulting feature vector with a Decision Tree or Random Forest trained on the corresponding 22-feature subset of the UCI Phishing Websites dataset.
+PhishGuard is an academic machine-learning prototype for inspecting public HTTP(S) URLs using a 22-feature URL-scanner model.
 
-## Important research scope
+## Included improvements
+- Structured Streamlit interface: Overview, URL Scanner, Scan History and Model Insights.
+- Model selection between Random Forest and Decision Tree.
+- Scan result summary with submitted/final URL, redirects, response metadata, scan time and extracted indicators.
+- Human-readable descriptions of measured indicators (observations, not causal explanations).
+- Session-based scan history with filtering and CSV/JSON export.
+- Per-scan JSON report download.
+- Model evaluation view based on the URL-scanner's 22-feature evaluation metadata.
+- Safer URL normalization and validation, including malformed ports and redirect targets.
 
-The original UCI dataset contains 30 pre-extracted features. Eight require historical or external reputation information not reliably available from a single page fetch: domain-registration length, domain age, DNS record history/reputation, web-traffic rank, PageRank, Google indexing, inbound-link count and statistical-report/blacklist status. This implementation does **not** invent these values. It excludes those eight columns and retrains separate URL-scanner models using the 22-feature subset. Consequently:
+## Project contents
+- `app.py`: Streamlit application.
+- `feature_extractor.py`: URL/page feature extraction and request safety checks.
+- `models/`: trained 22-feature URL scanner models, original 30-feature models, and metadata.
+- `data/Training Dataset.arff`: source dataset used for the research models.
+- `reports/`: evaluation outputs.
+- `train_url_models.py`: script to reproduce the 22-feature URL scanner models.
+- `test_feature_extractor.py`: URL validation tests.
 
-- `decision_tree.joblib` and `random_forest.joblib` remain the original 30-feature models for the manual-feature workflow/reproducibility.
-- `url_decision_tree.joblib` and `url_random_forest.joblib` are the new 22-feature models used by the URL scanner.
-- The old 30-feature model scores must not be presented as the URL-scanner model scores. Use `reports/url_scanner_evaluation.json` for the latter.
-- Extracted values are heuristic approximations of the dataset's feature definitions. This is a research prototype, not a production anti-phishing service. The dataset is historical and the scanner needs external real-world validation before effectiveness claims.
-
-## Run locally (Windows)
+## Run locally
+Python 3.10+ is recommended.
 
 ```bash
-py -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-python train_url_models.py
+python -m venv .venv
+# Windows:
+.venv\\Scripts\\activate
+# macOS/Linux:
+source .venv/bin/activate
+
+pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The original models and report are retained. `train_url_models.py` creates the URL-scanner models and their separate evaluation report.
+The trained URL scanner models are included under `models/`; you do not need to retrain them to launch the app.
 
-## Scanner behavior and safety controls
+## Reproduce the URL-scanner models
+With dependencies installed, run:
 
-- Accepts HTTP and HTTPS URLs only; adds HTTPS when the scheme is omitted.
-- Rejects embedded credentials, non-HTTP(S) schemes, localhost/private/reserved IP destinations and any redirect that resolves to a non-public address.
-- Follows at most four redirects manually, with connect/read timeouts, certificate verification, an HTML content-type requirement and a 1.5 MB response limit.
-- Does not execute JavaScript, submit forms, log in, download arbitrary files or interact with page controls.
-- Uses a DNS preflight check before each request. This is a student prototype, not a hardened network sandbox; DNS rebinding and infrastructure-level risks cannot be ruled out completely. Do not expose it as a general-purpose public URL-fetching service without a hardened egress proxy/network isolation and independent security review.
+```bash
+python train_url_models.py
+```
 
-## Feature extraction notes
+The training script uses `data/Training Dataset.arff` and writes the URL-scanner model artifacts and evaluation metadata.
 
-The extractor derives URL structure and selected HTML indicators such as external resources, anchors, forms, favicon references, event handlers, pop-ups and iframes. Some thresholds are heuristic interpretations of the dataset's categorical feature encoding. `Redirect` is derived from the observed redirect count. SSL state is represented as valid HTTPS (1) or HTTP (0); invalid TLS connections fail the scan rather than being assigned a fabricated feature value.
+## Evaluation and limitations
+The 22-feature URL-scanner evaluation in `models/url_scanner_metadata.json` was measured on a held-out test split of 534 records derived from the supplied dataset:
+- Random Forest: accuracy 96.63%, phishing precision 97.99%, phishing recall 94.94%, phishing F1 96.44%.
+- Decision Tree: accuracy 93.45%, phishing precision 91.73%, phishing recall 94.94%, phishing F1 93.31%.
 
-The eight excluded features are documented in the application interface and scan output. A failed fetch produces no prediction; PhishGuard does not silently fill missing values.
+These are offline test-set metrics, **not verified real-world accuracy on arbitrary live websites**. The live scanner measures 22 indicators; eight historical/external attributes in the original dataset are not measured at scan time. The displayed model probability is not calibrated and should not be interpreted as a guarantee.
 
-## Academic citation
-
-Mohammad, R., & McCluskey, L. (2012). *Phishing Websites* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C51W2X (CC BY 4.0).
-
-## Limitations
-
-The training data is historical; extracted feature values are heuristic; external reputation features are omitted; some sites block automated retrieval or require JavaScript; and model confidence is not a calibrated probability. A "Likely legitimate" output is not a safety guarantee.
+This is a research/educational prototype, not a production anti-phishing or endpoint security product. Do not enter credentials or sensitive information on a suspicious site. A legitimate classification does not prove a site is safe. Use layered security controls and independent verification.
